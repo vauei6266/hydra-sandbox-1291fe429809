@@ -86,7 +86,6 @@ deploy:
 #
 # Examples:
 #   make infra-setup ENV=staging     # Create staging infrastructure
-#   make infra-setup ENV=us-east-1   # Create production infrastructure
 #   make infra-plan ENV=staging      # Preview changes without applying
 #   make infra-destroy ENV=staging   # Tear down infrastructure
 
