@@ -1,0 +1,8 @@
+# Root Makefile_ci_cd - delegates to agent (for CloudinaryLtd/actions compatibility)
+# Each component has its own Makefile_ci_cd: agent/, sidekick-slack-bot/
+
+prepare_environment build_ci cleanup_ci test build pre_deploy publish_artifacts build_dev post_ci:
+	$(MAKE) -C agent -f Makefile_ci_cd $@
+
+deploy:
+	$(MAKE) -C agent -f Makefile_ci_cd deploy VERSION=$(VERSION) ENV=$(ENV) AGENT_NAME=$(AGENT_NAME)

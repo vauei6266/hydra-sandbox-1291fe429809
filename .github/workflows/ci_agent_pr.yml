@@ -1,0 +1,16 @@
+
+name: CI Agent - PR
+on:
+  pull_request:
+    branches: [ master ]
+    paths: [ "agent/**" ]
+
+jobs:
+  test:
+    name: Build, Test
+    uses: CloudinaryLtd/actions/.github/workflows/ci_default.yml@master
+    secrets: inherit
+    with:
+      steps-to-run: "cleanup_ci,prepare_environment,build_ci,test"
+      service-name: sidekick
+

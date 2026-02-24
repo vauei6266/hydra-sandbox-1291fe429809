@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sidekick – Design Direction Variations</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 24px; background: #f8f8f8; }
+    h1 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+    .subtitle { color: #616061; font-size: 13px; margin-bottom: 24px; }
+    .direction { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .direction h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+    .direction .meta { color: #616061; font-size: 12px; margin-bottom: 16px; }
+    .slack-block { font-size: 14px; line-height: 1.4; color: #1d1c1d; }
+    .slack-section { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #e8e8e8; }
+    .slack-section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+    .slack-context { font-size: 12px; color: #616061; margin-top: 4px; }
+    .slack-divider { height: 1px; background: #e8e8e8; margin: 12px 0; }
+    .slack-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .slack-btn { padding: 6px 12px; border-radius: 4px; background: #1264a3; color: #fff; font-size: 13px; text-decoration: none; }
+    .slack-btn-outline { background: transparent; color: #1264a3; border: 1px solid #1264a3; }
+    .label { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-right: 6px; }
+    .label-yes { background: #2eb886; color: #fff; }
+    .label-partial { background: #ecb22e; color: #1d1c1d; }
+    .label-no { background: #e01e5a; color: #fff; }
+  </style>
+</head>
+<body>
+  <h1>Sidekick – Design Direction Variations</h1>
+  <p class="subtitle">Slack Block Kit layout approaches for Discovery, New Initiative, and Status flows</p>
+
+  <div class="direction">
+    <h2>1. Compact</h2>
+    <p class="meta">Minimal blocks, short copy, few dividers — best for fast discovery results</p>
+    <div class="slack-block">
+      <div class="slack-section">
+        <strong>Existing solution</strong> — Feature flag management
+        <div class="slack-context">AIPO-42 • Internal feature flag service</div>
+      </div>
+      <div class="slack-actions">
+        <a class="slack-btn" href="#">View AIPO-42</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="direction">
+    <h2>2. Expanded</h2>
+    <p class="meta">More context blocks, structured metadata — best for New Initiative confirmation</p>
+    <div class="slack-block">
+      <div class="slack-section">
+        <strong>Ticket created</strong> — AIPO-99
+        <div class="slack-context">Title: Internal metrics dashboard for Team X</div>
+        <div class="slack-context">Status: Backlog • Epic: Observability</div>
+      </div>
+      <div class="slack-divider"></div>
+      <div class="slack-section">
+        Extracted: initiative name, team, epic. Add details in Jira if needed.
+      </div>
+      <div class="slack-actions">
+        <a class="slack-btn" href="#">Open AIPO-99</a>
+        <a class="slack-btn slack-btn-outline" href="#">View in thread</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="direction">
+    <h2>3. Action-heavy</h2>
+    <p class="meta">Primary focus on buttons/links — best for approval/rejection with next steps</p>
+    <div class="slack-block">
+      <div class="slack-section">
+        <strong>Your request was approved</strong>
+        <div class="slack-context">AIPO-99 — Internal metrics dashboard</div>
+      </div>
+      <div class="slack-section">
+        Standards: [Blueprint A] [Blueprint B]. Related: AIPO-101, AIPO-102.
+      </div>
+      <div class="slack-actions">
+        <a class="slack-btn" href="#">View standards</a>
+        <a class="slack-btn" href="#">Related initiatives</a>
+        <a class="slack-btn slack-btn-outline" href="#">Start implementation</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="direction">
+    <h2>4. Conversational</h2>
+    <p class="meta">Flowing copy, fewer buttons — best for free-form AI answers</p>
+    <div class="slack-block">
+      <div class="slack-section">
+        There’s an <strong>existing solution</strong> for feature flags: our internal feature flag service (AIPO-42). It supports targeting, rollouts, and audit logs.
+      </div>
+      <div class="slack-section">
+        <span class="label label-yes">Existing</span> One match
+        <div class="slack-context">AIPO-42 • Internal feature flag service</div>
+      </div>
+      <div class="slack-actions">
+        <a class="slack-btn" href="#">View AIPO-42</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="direction">
+    <h2>Chosen direction (flow-dependent)</h2>
+    <p class="meta">Compact for discovery • Expanded for confirmations • Action-heavy for approvals/rejections</p>
+    <p>Use each style where it fits: discovery → compact; New Initiative confirmation → expanded; approval/rejection → action-heavy with clear next steps.</p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "template": "https://github.com/CloudinaryLtd/agent_blueprint",
+  "commit": "4c10a08e62f8fb490cfb7aafa2641f657c9f7c30",
+  "checkout": null,
+  "context": {
+    "cookiecutter": {
+      "project_name": "sidekick",
+      "project_description": "An AI-powered Slack (and Cursor) companion that helps developers discover existing internal tools, avoid duplication, and seamlessly request and launch new initiatives through a lightweight, guided workflow.",
+      "aws_regions": "us-east-1",
+      "agent_persona": "A helpful AI assistant that answers questions and helps with tasks.",
+      "include_mcp_client": "yes",
+      "include_example_tools": "no",
+      "include_copilotkit_example_frontend": "no",
+      "project_slug": "sidekick",
+      "_template": "https://github.com/CloudinaryLtd/agent_blueprint",
+      "_commit": "4c10a08e62f8fb490cfb7aafa2641f657c9f7c30"
+    }
+  },
+  "directory": null
+}

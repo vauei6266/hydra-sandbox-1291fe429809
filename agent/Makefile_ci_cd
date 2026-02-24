@@ -1,0 +1,41 @@
+# Agent component - CI/CD targets
+# Used by: ci_agent_pr, ci_agent_publish_master, ci_agent_manual_build, ci_agent_build_from_pr
+
+SERVICE_NAME ?= sidekick
+IMAGE_NAME ?= sidekick
+COMMIT ?= $(shell git rev-parse --short HEAD)
+
+prepare_environment:
+	pip install -r requirements.txt
+build_ci:
+cleanup_ci:
+test:
+	PYTHONPATH=src python -m pytest tests/ -v
+
+# --load required so image is in local daemon for push-local-image-ecr (only one platform when using --load)
+build:
+	echo "docker buildx build --platform linux/arm64 --load --tag ${IMAGE_NAME}:${COMMIT} --tag ${IMAGE_NAME}:dev ."
+	docker buildx build --platform linux/arm64 --load --tag ${IMAGE_NAME}:${COMMIT} --tag ${IMAGE_NAME}:dev .
+
+pre_deploy:
+publish_artifacts:
+build_dev:
+post_ci:
+
+# -----------------------------------------------------------------------------
+# Deployment Target (blueprint-aligned)
+# -----------------------------------------------------------------------------
+
+AGENT_NAME ?= sidekick
+AWS_REGION ?= us-east-1
+
+deploy:
+	@if [ -z "$(VERSION)" ]; then \
+		echo "Usage: make -f Makefile_ci_cd deploy VERSION=v0.0.7 ENV=staging"; \
+		exit 1; \
+	fi
+	@if [ -z "$(ENV)" ]; then \
+		echo "Usage: make -f Makefile_ci_cd deploy VERSION=v0.0.7 ENV=staging"; \
+		exit 1; \
+	fi
+	ENDPOINTS="DEFAULT" ./scripts/update_agentcore_image.sh $(VERSION) $(AGENT_NAME) $(ENV)

@@ -1,0 +1,136 @@
+name: CI Slack Bot - Build from PR
+on:
+  issue_comment:
+    types:
+      - created
+
+permissions:
+  id-token: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  detect-source:
+    runs-on: ubuntu-latest
+    if: github.event.issue.pull_request && contains(github.event.comment.body, 'buildnow-slackbot')
+    outputs:
+      branch: ${{ steps.detect-branch.outputs.branch }}
+      short_commit_sha: ${{ steps.detect-branch.outputs.short_commit_sha }}
+    steps:
+      - name: Add eyes reaction
+        run: |
+          gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            /repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions \
+            -f content='eyes'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Detect branch and commit
+        id: detect-branch
+        run: |
+          PR_INFO=$(gh pr view $PR_NO --repo $REPO --json headRefName,commits --jq '.')
+          BRANCH=$(echo $PR_INFO | jq -r '.headRefName')
+          COMMIT=$(echo $PR_INFO | jq -r '.commits[-1].oid')
+          SHORT_COMMIT_SHA=${COMMIT:0:7}
+          echo "branch=$BRANCH" >> $GITHUB_OUTPUT
+          echo "short_commit_sha=$SHORT_COMMIT_SHA" >> $GITHUB_OUTPUT
+        env:
+          REPO: ${{ github.repository }}
+          PR_NO: ${{ github.event.issue.number }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-and-push:
+    name: Build & Push to ECR
+    needs: [detect-source]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AWS_REGION: us-east-1
+      ECR_REPOSITORY: sidekick-slack-bot
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-source.outputs.branch }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: sidekick-slack-bot
+        run: pip install -r requirements.txt
+
+      - name: Test
+        working-directory: sidekick-slack-bot
+        run: make -f Makefile_ci_cd test
+
+      - name: Build
+        working-directory: sidekick-slack-bot
+        run: make -f Makefile_ci_cd build
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::232482882421:role/ga-agentcore-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Tag and push
+        working-directory: sidekick-slack-bot
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: pr-${{ needs.detect-source.outputs.short_commit_sha }}
+        run: |
+          docker tag $ECR_REPOSITORY:dev $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          echo "image_uri=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+  update-pr-status:
+    needs: [detect-source, build-and-push]
+    if: always() && needs.detect-source.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add success reaction
+        if: needs.build-and-push.result == 'success'
+        run: |
+          gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            /repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions \
+            -f content='rocket'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add failure reaction
+        if: needs.build-and-push.result != 'success'
+        run: |
+          gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            /repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions \
+            -f content='-1'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Post build success
+        if: needs.build-and-push.result == 'success'
+        run: |
+          IMAGE_TAG="pr-${{ needs.detect-source.outputs.short_commit_sha }}"
+          gh pr comment ${{ github.event.issue.number }} \
+            --repo ${{ github.repository }} \
+            --body "✅ Slack Bot build completed successfully!
+
+          **Docker Image Tag:** \`${IMAGE_TAG}\`
+
+          The image has been pushed to ECR and is ready for deployment." \
+            || true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

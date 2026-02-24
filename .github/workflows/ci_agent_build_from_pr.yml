@@ -1,0 +1,138 @@
+
+name: CI Agent - Build from PR
+on:
+  issue_comment:
+    types:
+      - created
+
+permissions:
+  id-token: write
+  contents: write
+  pull-requests: write
+  repository-projects: read
+  issues: write
+
+jobs:
+  detect-source:
+    runs-on: ubuntu-latest
+    if: github.event.issue.pull_request && contains(github.event.comment.body, 'buildnow')
+    outputs:
+      branch: ${{ steps.detect-branch.outputs.branch }}
+      short_commit_sha: ${{ steps.detect-branch.outputs.short_commit_sha }}
+    steps:
+      - name: Add eyes reaction
+        run: |
+          gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            /repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions \
+            -f content='eyes'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Detect branch and commit
+        run: |
+          PR_INFO=$(gh pr view $PR_NO --repo $REPO --json headRefName,commits --jq '.')
+          echo $PR_INFO
+          BRANCH=$(echo $PR_INFO | jq -r '.headRefName')
+          COMMIT=$(echo $PR_INFO | jq -r '.commits[-1].oid')
+          SHORT_COMMIT_SHA=${COMMIT:0:7}
+          echo "branch=$BRANCH" >> $GITHUB_OUTPUT
+          echo "commit=$COMMIT"
+          echo "commit=$COMMIT" >> $GITHUB_OUTPUT
+          echo "short_commit_sha=$SHORT_COMMIT_SHA" >> $GITHUB_OUTPUT
+          echo "short_commit_sha=$SHORT_COMMIT_SHA"
+        env:
+          REPO: ${{ github.repository }}
+          PR_NO: ${{ github.event.issue.number }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        id: detect-branch
+
+  ci:
+    name: Build, Test & Publish
+    uses: CloudinaryLtd/actions/.github/workflows/ci_default.yml@master
+    needs: [detect-source]
+    secrets: inherit
+    with:
+      steps-to-run: "cleanup_ci,prepare_environment,build_ci,test,build,post_ci,generate_outputs"
+      service-name: sidekick
+      add-commit-suffix: true
+      github-ref: ${{ needs.detect-source.outputs.branch }}
+      short-sha: ${{ needs.detect-source.outputs.short_commit_sha }}
+
+  update-deploy-tag-list:
+    needs: [ci]
+    if: contains(github.event.comment.body, 'buildnow') || github.event_name == 'workflow_dispatch'
+    name: Update deploy action tag/version list
+    env:
+      MAIN_BRANCH: master
+    permissions:
+      id-token: write
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.MAIN_BRANCH }}
+          token: ${{ secrets.GH_BOT_K8S_DEPLOYMENT }}
+
+      - name: Update deploy action tag/version list
+        uses: CloudinaryLtd/actions/ecr/update-tag-list@master
+        with:
+          ecr-repository: sidekick
+          github_token: ${{ secrets.GH_BOT_K8S_DEPLOYMENT }}
+          main-branch: ${{ env.MAIN_BRANCH }}
+          deploy-files: '[{"file": ".github/workflows/deploy_agent_staging.yml", "is_production": false}]'
+
+  update-pr-status:
+    needs: [detect-source, ci, update-deploy-tag-list]
+    if: always() && needs.detect-source.result == 'success'
+    name: Update PR with build status
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add success reaction
+        if: needs.ci.result == 'success' && needs.update-deploy-tag-list.result == 'success'
+        run: |
+          gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            /repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions \
+            -f content='rocket'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add failure reaction
+        if: needs.ci.result != 'success' || needs.update-deploy-tag-list.result != 'success'
+        run: |
+          gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            /repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions \
+            -f content='-1'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Post tag information
+        if: needs.ci.result == 'success'
+        run: |
+          # Extract the primary tag (first one in the comma-separated list)
+          FULL_TAGS="${{ needs.ci.outputs.new_tag }}"
+          PRIMARY_TAG=$(echo "$FULL_TAGS" | cut -d',' -f1)
+
+          # Post comment with tag information
+          gh pr comment ${{ github.event.issue.number }} \
+            --repo ${{ github.repository }} \
+            --body "✅ Build completed successfully!
+
+          **Docker Image Tag:** \`${PRIMARY_TAG}\`
+
+          **All Tags:** \`${FULL_TAGS}\`
+
+          The image has been pushed to ECR and is ready for deployment.
+
+          **Deploy:**
+          - Comment \`deploy-staging ${PRIMARY_TAG}\` to deploy to staging (default)
+          - Comment \`deploy-staging ${PRIMARY_TAG} nightly\` or \`deploy-staging ${PRIMARY_TAG} preprod\` for other environments"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

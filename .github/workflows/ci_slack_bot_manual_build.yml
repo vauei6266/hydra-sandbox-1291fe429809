@@ -1,0 +1,61 @@
+name: CI Slack Bot - Manual Build
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: write
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: sidekick-slack-bot
+
+jobs:
+  build-and-push:
+    name: Build & Push to ECR
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: sidekick-slack-bot
+        run: pip install -r requirements.txt
+
+      - name: Test
+        working-directory: sidekick-slack-bot
+        run: make -f Makefile_ci_cd test
+
+      - name: Build
+        working-directory: sidekick-slack-bot
+        run: make -f Makefile_ci_cd build
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::232482882421:role/ga-agentcore-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Tag and push
+        id: push
+        working-directory: sidekick-slack-bot
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          BRANCH_SAFE: ${{ format('{0}', github.ref_name) }}
+          IMAGE_TAG: ${{ format('{0}-{1}', github.ref_name, github.sha) }}
+        run: |
+          IMAGE_TAG_SANE=$(echo "$IMAGE_TAG" | tr '/' '-')
+          docker tag $ECR_REPOSITORY:dev $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG_SANE
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG_SANE
+          echo "image_uri=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG_SANE" >> $GITHUB_OUTPUT

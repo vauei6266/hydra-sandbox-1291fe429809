@@ -1,0 +1,82 @@
+# generated: 2026-02-22
+# project: sidekick
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: "/Users/galaloni/dev/sidekick/_bmad-output/implementation-artifacts"
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+#
+# Epic Status Transitions:
+#   - backlog → in-progress: Automatically when first story is created (via create-story)
+#   - in-progress → done: Manually when all stories reach 'done' status
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created in stories folder
+#   - in-progress: Developer actively working on implementation
+#   - review: Ready for code review (via Dev's code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when first story is created
+# - Stories can be worked in parallel if team capacity allows
+# - SM typically creates next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+
+generated: "2026-02-22"
+project: sidekick
+project_key: NOKEY
+tracking_system: file-system
+story_location: "/Users/galaloni/dev/sidekick/_bmad-output/implementation-artifacts"
+
+development_status:
+  epic-1: done
+  1-1-initialize-bolt-python-project: done
+  1-2-add-project-structure-and-config-skeleton: done
+  1-3-add-jira-and-confluence-client-stubs: done
+  1-4-add-structured-logging-and-audit-schema: done
+  epic-1-retrospective: optional
+
+  epic-2: done
+  2-1-discovery-flow-entry-points: done
+  2-2-jira-initiatives-search-integration: done
+  2-3-confluence-kb-search-integration: done
+  2-4-discovery-results-and-block-kit-response: done
+  epic-2-retrospective: optional
+
+  epic-3: done
+  3-1-new-initiative-flow-entry-and-free-text-prompt: done
+  3-2-deduplication-check-before-create: done
+  3-3-nl-extraction-and-jira-ticket-creation: done
+  3-4-new-initiative-confirmation-block: done
+  epic-3-retrospective: optional
+
+  epic-4: done
+  4-1-jira-status-change-detection: done
+  4-2-approval-notification-message: done
+  4-3-rejection-notification-message: done
+  4-4-generic-status-update-message: done
+  epic-4-retrospective: optional
+
+  epic-5: done
+  5-1-reporter-field-on-ticket: done
+  5-2-green-stack-production-urls: done
+  5-3-guided-prompts-for-new-initiative: done
+  5-4-feedback-thumbs-up-down-on-linking: done
+  5-5-semantic-search-llm-over-results: done
+  5-6-agentcore-memory-strands-integration: done
+  5-7-webhook-retry-queue-sqs: done
+  epic-5-retrospective: optional
+
+  epic-6: in-progress
+  lambda-vpc-staging-deploy: done

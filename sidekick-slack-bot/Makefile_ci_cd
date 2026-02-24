@@ -1,0 +1,20 @@
+# Sidekick Slack Bot component - CI/CD targets
+# Used by: ci_slack_bot_pr, ci_slack_bot_publish_master, ci_slack_bot_manual_build, ci_slack_bot_build_from_pr
+
+SERVICE_NAME ?= sidekick-slack-bot
+IMAGE_NAME ?= sidekick-slack-bot
+COMMIT ?= $(shell git rev-parse --short HEAD)
+
+prepare_environment:
+build_ci:
+cleanup_ci:
+test:
+	python -m pytest -v
+
+build:
+	docker build -t $(IMAGE_NAME):$(COMMIT) -t $(IMAGE_NAME):dev .
+
+pre_deploy:
+publish_artifacts:
+build_dev:
+post_ci:

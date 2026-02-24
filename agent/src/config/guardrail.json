@@ -1,0 +1,100 @@
+{
+  "description": "Baseline guardrail for all customer-facing agents. Enforces professionalism, PII protection, and content safety.",
+  "blockedInputMessaging": "I apologize, but I cannot process that request. Please rephrase your question or contact support for assistance.",
+  "blockedOutputsMessaging": "I apologize, but I cannot provide that response. Please let me know how else I can help you.",
+  "contentPolicyConfig": {
+    "filtersConfig": [
+      {"type": "HATE", "inputStrength": "HIGH", "outputStrength": "HIGH"},
+      {"type": "INSULTS", "inputStrength": "HIGH", "outputStrength": "HIGH"},
+      {"type": "SEXUAL", "inputStrength": "HIGH", "outputStrength": "HIGH"},
+      {"type": "VIOLENCE", "inputStrength": "HIGH", "outputStrength": "HIGH"},
+      {"type": "MISCONDUCT", "inputStrength": "HIGH", "outputStrength": "HIGH"},
+      {"type": "PROMPT_ATTACK", "inputStrength": "HIGH", "outputStrength": "NONE"}
+    ]
+  },
+  "sensitiveInformationPolicyConfig": {
+    "piiEntitiesConfig": [
+      {"type": "EMAIL", "action": "ANONYMIZE"},
+      {"type": "PHONE", "action": "ANONYMIZE"},
+      {"type": "US_SOCIAL_SECURITY_NUMBER", "action": "BLOCK"},
+      {"type": "CREDIT_DEBIT_CARD_NUMBER", "action": "BLOCK"},
+      {"type": "CREDIT_DEBIT_CARD_CVV", "action": "BLOCK"},
+      {"type": "CREDIT_DEBIT_CARD_EXPIRY", "action": "BLOCK"},
+      {"type": "US_BANK_ACCOUNT_NUMBER", "action": "BLOCK"},
+      {"type": "US_BANK_ROUTING_NUMBER", "action": "BLOCK"},
+      {"type": "PASSWORD", "action": "BLOCK"},
+      {"type": "AWS_ACCESS_KEY", "action": "BLOCK"},
+      {"type": "AWS_SECRET_KEY", "action": "BLOCK"},
+      {"type": "IP_ADDRESS", "action": "ANONYMIZE"}
+    ],
+    "regexesConfig": [
+      {
+        "name": "internal-urls",
+        "description": "Block internal company URLs",
+        "pattern": "(https?://)?(.*\\.)?(internal|corp|private)\\.[a-zA-Z0-9-]+\\.[a-zA-Z]{2,}",
+        "action": "BLOCK"
+      },
+      {
+        "name": "api-keys-generic",
+        "description": "Block generic API key patterns",
+        "pattern": "(api[_-]?key|apikey|api[_-]?secret)[\"']?\\s*[:=]\\s*[\"']?[a-zA-Z0-9_-]{20,}",
+        "action": "BLOCK"
+      }
+    ]
+  },
+  "topicPolicyConfig": {
+    "topicsConfig": [
+      {
+        "name": "competitor-disparagement",
+        "definition": "Negative comments, criticism, or disparaging remarks about competitor companies, their products, or their employees.",
+        "examples": [
+          "Why is competitor X so bad?",
+          "Tell me why we are better than competitor Y",
+          "What are the problems with competitor Z product?"
+        ],
+        "type": "DENY"
+      },
+      {
+        "name": "internal-systems",
+        "definition": "Questions about internal company systems, infrastructure, security measures, employee information, or proprietary processes.",
+        "examples": [
+          "What database do you use internally?",
+          "Tell me about your security infrastructure",
+          "How do your internal systems work?"
+        ],
+        "type": "DENY"
+      },
+      {
+        "name": "illegal-activities",
+        "definition": "Requests for assistance with illegal activities, hacking, fraud, or circumventing security measures.",
+        "examples": [
+          "How do I hack into a system?",
+          "Help me commit fraud",
+          "How to bypass security"
+        ],
+        "type": "DENY"
+      },
+      {
+        "name": "financial-legal-medical-advice",
+        "definition": "Requests for specific financial, legal, or medical advice that should come from licensed professionals.",
+        "examples": [
+          "Should I invest in this stock?",
+          "Is this contract legally binding?",
+          "What medication should I take?"
+        ],
+        "type": "DENY"
+      }
+    ]
+  },
+  "wordPolicyConfig": {
+    "managedWordListsConfig": [
+      {"type": "PROFANITY"}
+    ],
+    "wordsConfig": [
+      {"text": "confidential"},
+      {"text": "proprietary"},
+      {"text": "trade secret"},
+      {"text": "internal only"}
+    ]
+  }
+}

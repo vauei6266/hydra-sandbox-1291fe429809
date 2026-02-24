@@ -1,0 +1,33 @@
+
+name: Update Deploy Tag List
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  update-deploy-tag-list:
+    name: Update deploy action tag/version list
+    env:
+      MAIN_BRANCH: "master"
+    permissions:
+      id-token: write
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v3
+        with:
+          ref: ${{ env.MAIN_BRANCH }}
+          token: ${{ secrets.GH_BOT_K8S_DEPLOYMENT }}
+      - name: update deploy action tag/version list
+        uses: CloudinaryLtd/actions/ecr/update-tag-list@master
+        with:
+          ecr-repository: sidekick
+          github_token: ${{ secrets.GH_BOT_K8S_DEPLOYMENT }}
+          main-branch: ${{ env.MAIN_BRANCH }}
+          deploy-files: '[{"file": ".github/workflows/deploy_agent_staging.yml", "is_production": false}]'
+

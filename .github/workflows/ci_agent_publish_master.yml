@@ -1,0 +1,48 @@
+
+name: CI Agent - Publish Master
+on:
+  workflow_dispatch:
+
+  push:
+    branches: [ master ]
+    paths: [ "agent/**" ]
+
+permissions:
+  id-token: write
+  contents: write
+
+concurrency:
+  group: ci-concurrency-master
+
+jobs:
+  ci:
+    name: Build, Test & Publish
+    uses: CloudinaryLtd/actions/.github/workflows/ci_default.yml@master
+    secrets: inherit
+    with:
+      service-name: sidekick
+      steps-to-run: "cleanup_ci,prepare_environment,build_ci,test,build,publish_artifacts,post_ci,generate_outputs"  # Default steps to run
+      git-push-dry-run: false
+  update-deploy-tag-list:
+    needs: [ci]
+    name: Update deploy action tag/version list
+    env:
+      MAIN_BRANCH: "master"
+    permissions:
+      id-token: write
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v3
+        with:
+          ref: ${{ env.MAIN_BRANCH }}
+          token: ${{ secrets.GH_BOT_K8S_DEPLOYMENT }}
+      - name: update deploy action tag/version list
+        uses: CloudinaryLtd/actions/ecr/update-tag-list@master
+        with:
+          ecr-repository: sidekick
+          github_token: ${{ secrets.GH_BOT_K8S_DEPLOYMENT }}
+          main-branch: ${{ env.MAIN_BRANCH }}
+          deploy-files: '[{"file": ".github/workflows/deploy_agent_staging.yml", "is_production": false}]'
+

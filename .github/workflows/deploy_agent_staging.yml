@@ -1,0 +1,240 @@
+name: Deploy Agent - Staging
+run-name: Deploy ${{ github.event_name == 'workflow_dispatch' && format('version {0} to {1}', inputs.tag, inputs.environment) || 'from PR comment' }}
+
+# ============================================================================
+# This workflow can be triggered:
+#   1. Manually via workflow_dispatch (Actions UI)
+#   2. Via PR comment: deploy-staging <tag> [environment]
+#
+# Examples:
+#   deploy-staging v0.0.29           # Deploy to staging (default)
+#   deploy-staging v0.0.29 nightly   # Deploy to nightly
+#   deploy-staging v0.0.29 preprod   # Deploy to preprod
+# ============================================================================
+
+on:
+  issue_comment:
+    types:
+      - created
+  workflow_dispatch:
+    inputs:
+      environment:
+        required: true
+        type: choice
+        description: Where to deploy
+        options:
+          - staging
+          - nightly
+          - preprod
+      tag:
+        description: ecr tag to deploy
+        type: choice
+        options:
+          - v0.0.48
+          - v0.0.47
+          - v0.0.46
+          - v0.0.45
+          - v0.0.44
+          - v0.0.43
+          - v0.0.42
+          - v0.0.41
+          - v0.0.40
+          - v0.0.39
+          - v0.0.38
+          - v0.0.37
+          - v0.0.36
+          - v0.0.35
+          - v0.0.34
+          - v0.0.33
+          - v0.0.32
+          - v0.0.31
+          - v0.0.30
+          - v0.0.29
+          - v0.0.28
+          - v0.0.27
+          - v0.0.26
+          - v0.0.25
+          - v0.0.24
+          - v0.0.23
+          - v0.0.22
+          - v0.0.21
+          - v0.0.20
+          - v0.0.19
+          - v0.0.18
+          - v0.0.17
+          - v0.0.16
+          - v0.0.15
+          - v0.0.14
+          - v0.0.13
+          - v0.0.12
+          - v0.0.11
+          - v0.0.10
+          - v0.0.9
+          - v0.0.8
+          - v0.0.7
+          - v0.0.6
+          - v0.0.5
+          - v0.0.4
+          - v0.0.3
+permissions:
+  id-token: write
+  contents: write
+  pull-requests: write
+  repository-projects: read
+  issues: write
+
+jobs:
+  # =============================================================================
+  # Detect deployment from PR comment
+  # =============================================================================
+  detect-deployment:
+    runs-on: ubuntu-latest
+    if: github.event.issue.pull_request && contains(github.event.comment.body, 'deploy-staging')
+    outputs:
+      tag: ${{ steps.parse-command.outputs.tag }}
+      environment: ${{ steps.parse-command.outputs.environment }}
+    steps:
+      - name: Add eyes reaction
+        run: |
+          gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            /repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions \
+            -f content='eyes'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Parse deployment command
+        id: parse-command
+        run: |
+          COMMENT="${{ github.event.comment.body }}"
+
+          # Parse command: deploy-staging <tag> [environment]
+          # Example: deploy-staging v0.0.29
+          # Example: deploy-staging v0.0.29 nightly
+
+          if [[ $COMMENT =~ deploy-staging[[:space:]]+([^[:space:]]+)([[:space:]]+([^[:space:]]+))? ]]; then
+            TAG="${BASH_REMATCH[1]}"
+            ENVIRONMENT="${BASH_REMATCH[3]:-staging}"  # Default to staging
+
+            echo "tag=$TAG" >> $GITHUB_OUTPUT
+            echo "environment=$ENVIRONMENT" >> $GITHUB_OUTPUT
+
+            echo "::notice::Parsed deployment request - Tag: $TAG | Environment: $ENVIRONMENT"
+          else
+            echo "::error::Could not parse deployment command from comment"
+            echo "::notice::Usage: deploy-staging <tag> [environment]"
+            exit 1
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # =============================================================================
+  # Deploy to non-prod environment
+  # =============================================================================
+  deploy-staging:
+    name: Deploy to ${{ inputs.environment || needs.detect-deployment.outputs.environment || 'staging' }}
+    needs: [detect-deployment]
+    if: |
+      always() && (
+        (github.event_name == 'issue_comment' && needs.detect-deployment.result == 'success') ||
+        github.event_name == 'workflow_dispatch'
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AWS_REGION: us-east-1
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::232482882421:role/ga-agentcore-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy agentcore image
+        run: |
+          TAG="${{ inputs.tag || needs.detect-deployment.outputs.tag }}"
+          ENV="${{ inputs.environment || needs.detect-deployment.outputs.environment }}"
+          echo "Deploying version $TAG to $ENV..."
+          make -f Makefile_ci_cd deploy VERSION=$TAG ENV=$ENV AGENT_NAME=sidekick
+
+  # =============================================================================
+  # Update PR with deployment status (only for PR comment triggers)
+  # =============================================================================
+  update-pr-with-deployment-status:
+    needs: [detect-deployment, deploy-staging]
+    if: always() && needs.detect-deployment.result == 'success' && github.event_name == 'issue_comment'
+    name: Update PR with deployment status
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add success reaction
+        if: needs.deploy-staging.result == 'success'
+        run: |
+          gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            /repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions \
+            -f content='rocket'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add failure reaction
+        if: needs.deploy-staging.result != 'success'
+        run: |
+          gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            /repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions \
+            -f content='-1'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Post deployment success
+        if: needs.deploy-staging.result == 'success'
+        run: |
+          TAG="${{ needs.detect-deployment.outputs.tag }}"
+          ENV="${{ needs.detect-deployment.outputs.environment }}"
+
+          echo "::notice::Deployment succeeded - Tag: $TAG | Environment: $ENV"
+
+          gh pr comment ${{ github.event.issue.number }} \
+            --repo ${{ github.repository }} \
+            --body "✅ Deployment completed successfully!
+
+          **Tag:** \`${TAG}\`
+          **Environment:** \`${ENV}\`
+
+          The agent has been deployed and should be available shortly.
+
+          **Test the deployment:**
+          \`\`\`bash
+          make invoke env=${ENV} prompt='Hello, what can you help me with?'
+          \`\`\`" \
+            || echo "::warning::Failed to post success comment to PR"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Post deployment failure
+        if: needs.deploy-staging.result != 'success'
+        run: |
+          TAG="${{ needs.detect-deployment.outputs.tag }}"
+          ENV="${{ needs.detect-deployment.outputs.environment }}"
+
+          echo "::error::Deployment failed - Tag: $TAG | Environment: $ENV"
+
+          gh pr comment ${{ github.event.issue.number }} \
+            --repo ${{ github.repository }} \
+            --body "❌ Deployment failed!
+
+          **Tag:** \`${TAG}\`
+          **Environment:** \`${ENV}\`
+
+          Please check the [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) for details." \
+            || echo "::warning::Failed to post failure comment to PR"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
