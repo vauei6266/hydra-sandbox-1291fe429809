@@ -1,3 +1,4 @@
+# Sidekick staging infrastructure
 terraform {
   required_version = ">= 1.2"
   backend "s3" {
