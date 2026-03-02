@@ -33,10 +33,6 @@ jobs:
         working-directory: sidekick-slack-bot
         run: make -f Makefile_ci_cd test
 
-      - name: Build
-        working-directory: sidekick-slack-bot
-        run: make -f Makefile_ci_cd build
-
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -47,15 +43,20 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Tag and push
+      - name: Build and push
         id: push
         working-directory: sidekick-slack-bot
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          BRANCH_SAFE: ${{ format('{0}', github.ref_name) }}
-          IMAGE_TAG: ${{ format('{0}-{1}', github.ref_name, github.sha) }}
+          REF_NAME: ${{ github.ref_name }}
+          IMAGE_TAG: ${{ github.ref_name == 'master' && github.sha || format('{0}-{1}', github.ref_name, github.sha) }}
         run: |
+          set -euo pipefail
           IMAGE_TAG_SANE=$(echo "$IMAGE_TAG" | tr '/' '-')
-          docker tag $ECR_REPOSITORY:dev $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG_SANE
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG_SANE .
           docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG_SANE
+          if [ "$REF_NAME" = "master" ]; then
+            docker tag $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG_SANE $ECR_REGISTRY/$ECR_REPOSITORY:latest
+            docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
+          fi
           echo "image_uri=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG_SANE" >> $GITHUB_OUTPUT
